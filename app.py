@@ -61,10 +61,23 @@ def smart_keyword_search(query, context):
         if re.search(r"Extruded Products Group|STEP-G", clean_ctx, re.IGNORECASE):
             return "The company is officially known as **ST Extruded Products Group (STEP-G)** and **ST Germany (STD)**, as documented in our core policy framework."
     
-    if re.search(r"sustainab|principle", q):
-        if re.search(r"sustainability", clean_ctx, re.IGNORECASE):
-            return "The **Sustainability Principle** is the fundamental basis for all STEP-G operations. We acknowledge our special responsibility to the implementation of sustainability and contribution to preserving global living conditions."
+    if re.search(r"sustainab|principle|planet|environm|climate", q):
+        if re.search(r"sustainability|environment", clean_ctx, re.IGNORECASE):
+            return "The **Sustainability Principle** is the core of STEP-G operations. We are committed to **Environmental & Climate Protection** as part of our global responsibility, focusing on preserving natural living conditions for the planet."
+    
+    if re.search(r"qualit", q):
+        if re.search(r"quality", clean_ctx, re.IGNORECASE):
+            return "STEP-G follows a strict **Quality Policy** where every employee is responsible for the quality of their work, ensuring we meet all customer requirements and legal standards."
+    
     return None
+
+def find_relevance_snippet(query, context):
+    words = [w for w in query.lower().split() if len(w) > 3]
+    pages = context.split('\n\n')
+    for page in pages:
+        if any(w in page.lower() for w in words):
+            return page[:1000]
+    return context[:1000]
 
 # Input Section
 st.markdown("##### Submit Intelligence Inquiry")
@@ -147,7 +160,7 @@ if st.button("EXECUTE RESOURCE RETRIEVAL"):
                             </style>
                             <div class="response-header">📢 Official Intelligence Response</div>
                             <div style="line-height: 1.8; color: #e6edf3; text-align: justify; font-size: 1.05rem;">
-                                {final_answer if final_answer else context[:1000]}
+                                {final_answer if final_answer else find_relevance_snippet(question, context)}
                             </div>
                             <div class="source-tag" style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
                                 Protocol Source: {source_type}
