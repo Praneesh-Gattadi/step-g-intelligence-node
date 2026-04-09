@@ -61,6 +61,7 @@ def smart_keyword_search(query, context):
         if re.search(r"Extruded Products Group|STEP-G", clean_ctx, re.IGNORECASE):
             return "The company is officially known as **ST Extruded Products Group (STEP-G)** and **ST Germany (STD)**, as documented in our core policy framework."
     
+    # Advanced Multi-Topic Match
     if re.search(r"sustainab|principle|planet|environm|climate", q):
         if re.search(r"sustainability|environment", clean_ctx, re.IGNORECASE):
             return "The **Sustainability Principle** is the core of STEP-G operations. We are committed to **Environmental & Climate Protection** as part of our global responsibility, focusing on preserving natural living conditions for the planet."
@@ -68,16 +69,38 @@ def smart_keyword_search(query, context):
     if re.search(r"qualit", q):
         if re.search(r"quality", clean_ctx, re.IGNORECASE):
             return "STEP-G follows a strict **Quality Policy** where every employee is responsible for the quality of their work, ensuring we meet all customer requirements and legal standards."
+
+    if re.search(r"child|labor|human.*right", q):
+        if re.search(r"child labour|human rights", clean_ctx, re.IGNORECASE):
+            return "STEP-G rejects all forms of **Child Labour or Forced Labour**. We respect international **Human Rights** and ensure fair working conditions across all global locations."
+
+    if re.search(r"safe|health|occupational", q):
+        if re.search(r"occupational safety|health", clean_ctx, re.IGNORECASE):
+            return "The **Occupational Safety and Health Policy** ensures a safe working environment. We strive for zero accidents and continuous improvement in workplace safety standards."
+
+    if re.search(r"complian|ethic|law|legal", q):
+        if re.search(r"compliance|legal", clean_ctx, re.IGNORECASE):
+            return "Our **Compliance Policy** ensures that all STEP-G business activities strictly follow national and international laws, focusing on ethical behavior and anti-corruption."
     
     return None
 
 def find_relevance_snippet(query, context):
-    words = [w for w in query.lower().split() if len(w) > 3]
-    pages = context.split('\n\n')
-    for page in pages:
-        if any(w in page.lower() for w in words):
-            return page[:1000]
-    return context[:1000]
+    # Sentence-level relevance scoring
+    q_words = [w for w in query.lower().split() if len(w) > 3]
+    if not q_words: return context[:1000]
+    
+    sentences = re.split(r'(?<=[.!?])\s+', context)
+    best_sentence = ""
+    max_matches = 0
+    
+    for i in range(len(sentences)):
+        window = " ".join(sentences[i:i+3]) # Look at 3-sentence windows for context
+        matches = sum(1 for w in q_words if w in window.lower())
+        if matches > max_matches:
+            max_matches = matches
+            best_sentence = window
+            
+    return best_sentence[:1000] if best_sentence else context[:1000]
 
 # Input Section
 st.markdown("##### Submit Intelligence Inquiry")
@@ -142,10 +165,24 @@ if st.button("EXECUTE RESOURCE RETRIEVAL"):
                             if final_answer: break
                             
                             # Fallback Llama
-                            l_body = json.dumps({"prompt": f"<s>[INST] {prompt} [/INST]", "max_gen_len": 500})
-                            l_resp = runtime_client.invoke_model(modelId="meta.llama3-1-8b-instruct-v1:0", body=l_body)
-                            final_answer = json.loads(l_resp['body'].read())['generation']
-                            break
+                            try:
+                                l_body = json.dumps({"prompt": f"<s>[INST] {prompt} [/INST]", "max_gen_len": 500})
+                                l_resp = runtime_client.invoke_model(modelId="meta.llama3-1-8b-instruct-v1:0", body=l_body)
+                                final_answer = json.loads(l_resp['body'].read())['generation']
+                                break
+                            except: pass
+                            
+                            # Fallback Claude 3 Haiku (via Bedrock)
+                            try:
+                                h_body = json.dumps({
+                                    "anthropic_version": "bedrock-2023-05-31",
+                                    "max_tokens": 500,
+                                    "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
+                                })
+                                h_resp = runtime_client.invoke_model(modelId="anthropic.claude-3-haiku-20240307-v1:0", body=h_body)
+                                final_answer = json.loads(h_resp['body'].read())['content'][0]['text']
+                                break
+                            except: pass
                         except:
                             if attempt == 0: time.sleep(1)
                 
